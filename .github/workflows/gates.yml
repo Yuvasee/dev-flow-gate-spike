@@ -1,0 +1,40 @@
+name: gates
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+jobs:
+  design-approval:
+    name: Design approval
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require design-approved label
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          echo "Labels on PR: $LABELS"
+          if echo "$LABELS" | grep -q '"design-approved"'; then
+            echo "OK: design-approved label present"
+          else
+            echo "FAIL: design-approved label missing"
+            exit 1
+          fi
+
+  attestation:
+    name: Author attestation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all attestation boxes checked
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s\n' "$BODY" | grep -Eq '^\s*- \[ \]'; then
+            echo "FAIL: unchecked attestation boxes remain"
+            exit 1
+          fi
+          if printf '%s\n' "$BODY" | grep -Eq '^\s*- \[[xX]\]'; then
+            echo "OK: attestation boxes present and all checked"
+          else
+            echo "FAIL: no attestation boxes found in PR body"
+            exit 1
+          fi
